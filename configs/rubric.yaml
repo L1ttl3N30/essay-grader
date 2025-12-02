@@ -1,0 +1,16 @@
+scale:
+  min_score: 0
+  max_score: 9
+
+metrics:
+  - id: "task_response"
+    weight: 0.35
+  - id: "coherence"
+    weight: 0.25
+  - id: "lexical_resource"
+    weight: 0.20
+  - id: "grammar"
+    weight: 0.20
+
+overall:
+  method: "weighted_average"

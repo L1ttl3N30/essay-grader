@@ -1,0 +1,70 @@
+metrics:
+  task_response:
+    description: "How well the essay addresses the prompt."
+    levels:
+      - min: 7.0
+        max: 9.0
+        text: "You fully address all parts of the task with clear position and well-developed ideas."
+      - min: 5.0
+        max: 6.9
+        text: "You address the task reasonably well, but some points could be developed more fully."
+      - min: 0.0
+        max: 4.9
+        text: "Your response only partially addresses the task. Focus on answering all parts of the question more directly."
+
+  coherence:
+    description: "Logical organization and flow of ideas."
+    levels:
+      - min: 7.0
+        max: 9.0
+        text: "Your essay is logically organized with clear progression and effective use of cohesive devices."
+      - min: 5.0
+        max: 6.9
+        text: "Your ideas are mostly organized, but some paragraphs or transitions could be clearer."
+      - min: 0.0
+        max: 4.9
+        text: "Your ideas are difficult to follow. Work on grouping related ideas into paragraphs and using linking words."
+
+  lexical_resource:
+    description: "Range and accuracy of vocabulary."
+    levels:
+      - min: 7.0
+        max: 9.0
+        text: "You use a wide range of vocabulary naturally and accurately, with only occasional minor errors."
+      - min: 5.0
+        max: 6.9
+        text: "Your vocabulary is generally adequate, but there is some repetition and limited flexibility."
+      - min: 0.0
+        max: 4.9
+        text: "Your vocabulary range is limited and errors sometimes cause confusion. Try to learn and use more topic-specific words."
+
+  grammar:
+    description: "Range and accuracy of grammatical structures."
+    levels:
+      - min: 7.0
+        max: 9.0
+        text: "You use a variety of complex structures accurately, with only occasional minor errors."
+      - min: 5.0
+        max: 6.9
+        text: "You use a mix of simple and some complex structures, but errors are still noticeable."
+      - min: 0.0
+        max: 4.9
+        text: "Frequent grammatical errors reduce clarity. Focus on mastering basic sentence structures first."
+
+overall:
+  levels:
+    - min: 7.0
+      max: 9.0
+      text: "Overall, this is a strong essay that would likely receive a high band score. Keep refining minor weaknesses."
+    - min: 5.0
+      max: 6.9
+      text: "Overall, this is a solid essay with clear strengths but also some areas to improve for a higher score."
+    - min: 0.0
+      max: 4.9
+      text: "Overall, the essay shows effort but needs significant improvement in task response, organization, and language accuracy."
+
+general_templates:
+  header: "Automated Essay Feedback (Model: {model_version})"
+  metric_line: "- {metric_name}: {score:.1f} — {comment}"
+  overall_line: "Overall Score: {overall:.1f}/9.0 — {comment}"
+  closing: "Use this feedback as a guide. Combine it with human review for high-stakes decisions."

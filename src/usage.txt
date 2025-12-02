@@ -1,0 +1,182 @@
+sudo apt update
+sudo apt install python3-pip python3-venv nginx
+
+cd /opt
+sudo mkdir -p essay_ai
+sudo chown "$USER":"$USER" essay_ai
+cd essay_ai
+
+# Put all project files here (requirements, src, configs, etc.)
+
+python3 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+
+Offline note:
+The first time you use a base model (e.g. roberta-base), HuggingFace will download it.
+After it is cached, you can train and run inference completely offline using the cached files or by bundling the model directory.
+
+# training model
+- prepare a csv file with at least these columns:
+essay_id,essay_text,task_response,coherence,lexical_resource,grammar
+1,"This is an essay...",7,6,7,6
+2,"Another essay...",5,5,6,5
+...
+
+- the metric column names must match the IDs in configs/rubric.yaml:
+example in yaml:
+metrics:
+  - id: "task_response"
+    weight: 0.35
+  - id: "coherence"
+    weight: 0.25
+  - id: "lexical_resource"
+    weight: 0.20
+  - id: "grammar"
+    weight: 0.20
+
+# run training
+source venv/bin/activate
+python -m src.train \
+  --train_csv /path/to/your/training_data.csv \
+  --rubric_config configs/rubric.yaml \
+  --base_model_name roberta-base \
+  --output_dir models/v1 \
+  --num_train_epochs 3 \
+  --per_device_train_batch_size 4 \
+  --per_device_eval_batch_size 4 \
+  --learning_rate 5e-5
+
+
+# offline inference. You can use the EssayScorer directly in a Python script (local, offline):
+from src.inference import EssayScorer
+
+scorer = EssayScorer(
+    model_dir="models/v1",
+    rubric_path="configs/rubric.yaml",
+    feedback_rules_path="configs/feedback_rules.yaml",
+    model_version="v1",
+)
+
+essay_text = "Write your essay here..."
+scores = scorer.score_essay(essay_text)
+feedback = scorer.generate_feedback(scores)
+
+print("Metrics:", scores["metrics"])
+print("Overall:", scores["overall_score"])
+print("Feedback:\n", feedback)
+**No network access is needed at inference time as long as the model directory exists locally.
+
+# running FastAPI server (development)
+- for quick local testing:
+source venv/bin/activate
+export ESSAY_AI_MODEL_BASE="models"
+export ESSAY_AI_RUBRIC_PATH="configs/rubric.yaml"
+export ESSAY_AI_FEEDBACK_RULES_PATH="configs/feedback_rules.yaml"
+
+uvicorn src.api_server:app --host 0.0.0.0 --port 8000 --reload
+
+- then send a sample request:
+curl -X POST "http://127.0.0.1:8000/api/score" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "essay_text": "This is a sample essay.",
+    "model_version": "v1"
+  }'
+
+
+
+### deployment in vps
+Replace /opt/essay_ai with your actual deployment directory if different.
+Dir layout in vps:
+/opt/essay_ai/
+  venv/
+  src/
+  configs/
+  models/
+  requirements.txt
+  README.md
+**Make sure your trained model (e.g., models/v1) and configs are present.
+
+cd /opt/essay_ai
+python3 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+
+# create systemd service:
+[Unit]
+Description=Essay AI API
+After=network.target
+
+[Service]
+User=root
+WorkingDirectory=/opt/essay_ai
+Environment="ESSAY_AI_MODEL_BASE=/opt/essay_ai/models"
+Environment="ESSAY_AI_RUBRIC_PATH=/opt/essay_ai/configs/rubric.yaml"
+Environment="ESSAY_AI_FEEDBACK_RULES_PATH=/opt/essay_ai/configs/feedback_rules.yaml"
+ExecStart=/opt/essay_ai/venv/bin/gunicorn -w 4 -k uvicorn.workers.UvicornWorker src.api_server:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+
+
+# reload and Restart
+sudo systemctl daemon-reload
+sudo systemctl enable essay_ai
+sudo systemctl start essay_ai
+sudo systemctl status essay_ai
+
+
+# Create a new NGINX server block, e.g. /etc/nginx/sites-available/essay_ai:
+server {
+  listen 80;
+  server_name yourdomain.com;
+
+  location / {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
+
+# enbale NGINX
+sudo ln -s /etc/nginx/sites-available/essay_ai /etc/nginx/sites-enabled/essay_ai
+sudo nginx -t
+sudo systemctl restart nginx
+
+# API will be available at http://yourdomain.com/api/score
+
+
+# Calling API from other apps:
+import requests
+
+url = "http://yourdomain.com/api/score"
+payload = {
+    "essay_text": "Your student's essay here...",
+    "model_version": "v1"
+}
+resp = requests.post(url, json=payload, timeout=30)
+resp.raise_for_status()
+data = resp.json()
+
+print("Overall:", data["overall_score"])
+print("Metrics:", data["metrics"])
+print("Feedback:", data["feedback"])
+
+
+###Multiple Models / Versions
+To support multiple models:
+Train additional models to new directories, e.g. models/v2/, models/ielts_v1/, etc.
+Restart the service:
+sudo systemctl restart project_name
+
+Then API will automatically detect them and call:
+{
+  "essay_text": "Some essay...",
+  "model_version": "v2"
+}
